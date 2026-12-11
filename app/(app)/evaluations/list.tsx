@@ -135,25 +135,9 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
           </>
         }
       >
-        {TABS.includes(view) && (
-          <nav aria-label="Views" className="hidden min-w-0 items-center gap-1 overflow-x-auto md:flex">
-            {TABS.map((t) => (
-              <Link
-                key={t}
-                href={t === "all" ? "/evaluations" : `/evaluations?view=${t}`}
-                aria-current={view === t ? "page" : undefined}
-                className={cn(
-                  "flex h-6 shrink-0 items-center gap-1.5 rounded-input px-2 text-[12px] whitespace-nowrap no-underline transition-colors duration-[100ms]",
-                  view === t ? "bg-surface text-ink shadow-[0_0_0_1px_var(--hairline-strong)]" : "text-ink-muted hover:bg-surface hover:text-ink",
-                )}
-              >
-                {t !== "all" && <StatusIcon kind={VIEW_KINDS[t][0]} className="size-3" />}
-                {VIEW_TITLE[t]}
-              </Link>
-            ))}
-          </nav>
-        )}
+        {TABS.includes(view) && <ViewTabs view={view} className="hidden md:flex" />}
       </PageHeader>
+      {TABS.includes(view) && <ViewTabs view={view} className="flex shrink-0 border-b border-hairline px-3 py-1.5 md:hidden" />}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
@@ -241,6 +225,27 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+function ViewTabs({ view, className }: { view: View; className?: string }) {
+  return (
+    <nav aria-label="Views" className={cn("min-w-0 items-center gap-1 overflow-x-auto", className)}>
+      {TABS.map((t) => (
+        <Link
+          key={t}
+          href={t === "all" ? "/evaluations" : `/evaluations?view=${t}`}
+          aria-current={view === t ? "page" : undefined}
+          className={cn(
+            "flex h-6 shrink-0 items-center gap-1.5 rounded-input px-2 text-[12px] whitespace-nowrap no-underline transition-colors duration-[100ms]",
+            view === t ? "bg-surface text-ink shadow-[0_0_0_1px_var(--hairline-strong)]" : "text-ink-muted hover:bg-surface hover:text-ink",
+          )}
+        >
+          {t !== "all" && <StatusIcon kind={VIEW_KINDS[t][0]} className="size-3" />}
+          {VIEW_TITLE[t]}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
