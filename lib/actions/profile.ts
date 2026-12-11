@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { describeError } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
@@ -8,7 +8,7 @@ import { MAX_PDF_BYTES, MAX_PDF_PAGES, countPdfPages, isPdf } from "@/lib/pdf";
 import { extractProfile } from "@/lib/profile/extract";
 import { ProfileSchema, TargetsSchema } from "@/lib/profile/schema";
 import { currentUser } from "@/lib/session";
-import { putPrivate } from "@/lib/storage";
+import { deletePrivate, putPrivate } from "@/lib/storage";
 import type { ActionResult } from "./result";
 
 export async function uploadResume(_prev: unknown, formData: FormData): Promise<ActionResult> {
@@ -28,6 +28,13 @@ export async function uploadResume(_prev: unknown, formData: FormData): Promise<
     .insert(schema.resumes)
     .values({ userId: user.id, blobPathname: pathname, filename: file.name.slice(0, 200), sizeBytes: file.size, pages: Math.max(pages, 1) })
     .returning({ id: schema.resumes.id });
+
+  // Keep only the newest resume: older PDFs are removed from storage, not just hidden.
+  const older = await d
+    .delete(schema.resumes)
+    .where(and(eq(schema.resumes.userId, user.id), ne(schema.resumes.id, resume.id)))
+    .returning({ p: schema.resumes.blobPathname });
+  if (older.length) await deletePrivate(older.map((o) => o.p)).catch(() => {});
 
   try {
     const draft = await extractProfile(user.id, buf);
