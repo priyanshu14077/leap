@@ -92,6 +92,8 @@ export const evaluations = pgTable(
     userId: userId(),
     batchId: uuid("batch_id").references(() => batches.id, { onDelete: "cascade" }),
     rowIndex: integer("row_index"),
+    /** Per-user display number (LEAP-<seq>). Assigned once on insert so it never shifts when rows are deleted. */
+    seq: integer("seq").notNull(),
     source: evaluationSource("source").notNull(),
     status: evaluationStatus("status").notNull().default("queued"),
     company: text("company"),
@@ -109,6 +111,8 @@ export const evaluations = pgTable(
     decision: decision("decision"),
     error: text("error"),
     createdAt: createdAt(),
+    /** When a worker claimed the row; lets a restart tell a stuck row from one still running elsewhere. */
+    startedAt: timestamp("started_at", { mode: "date", withTimezone: true }),
     evaluatedAt: timestamp("evaluated_at", { mode: "date", withTimezone: true }),
   },
   (t) => [

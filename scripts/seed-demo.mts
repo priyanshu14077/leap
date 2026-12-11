@@ -138,6 +138,7 @@ let i = 0;
 for (const r of done) {
   await db.insert(schema.evaluations).values({
     userId: USER,
+    seq: i + 1,
     source: "paste",
     status: "done",
     company: r.company,
@@ -155,9 +156,10 @@ for (const r of done) {
   i++;
 }
 await db.insert(schema.evaluations).values([
-  { userId: USER, source: "sheet", status: "needs_input", company: "Quillfield", role: "Backend Developer", error: "Needs JD text", createdAt: new Date(now - 3_600_000) },
+  { userId: USER, seq: done.length + 1, source: "sheet", status: "needs_input", company: "Quillfield", role: "Backend Developer", error: "Needs JD text", createdAt: new Date(now - 3_600_000) },
   {
     userId: USER,
+    seq: done.length + 2,
     source: "paste",
     status: "failed",
     company: "Hollowmere",

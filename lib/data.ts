@@ -12,6 +12,16 @@ export async function ensureUser(user: { id: string; name: string | null; email:
   await d.insert(schema.users).values({ id: user.id, name: user.name, email: user.email }).onConflictDoNothing();
 }
 
+/** The next free LEAP number for the user; reserve `n` numbers starting at the returned value. */
+export async function nextSeq(userId: string): Promise<number> {
+  const d = await db();
+  const [row] = await d
+    .select({ max: sql<number | null>`max(${schema.evaluations.seq})` })
+    .from(schema.evaluations)
+    .where(eq(schema.evaluations.userId, userId));
+  return (row?.max ?? 0) + 1;
+}
+
 export type ProfileState = {
   draft: Profile | null;
   profile: Profile | null;
@@ -61,6 +71,7 @@ export async function listEvaluations(userId: string): Promise<EvaluationRow[]> 
   const rows = await d
     .select({
       id: schema.evaluations.id,
+      number: schema.evaluations.seq,
       status: schema.evaluations.status,
       source: schema.evaluations.source,
       company: schema.evaluations.company,
@@ -74,13 +85,11 @@ export async function listEvaluations(userId: string): Promise<EvaluationRow[]> 
       batchId: schema.evaluations.batchId,
       createdAt: schema.evaluations.createdAt,
       evaluatedAt: schema.evaluations.evaluatedAt,
-      rowIndex: schema.evaluations.rowIndex,
     })
     .from(schema.evaluations)
     .where(eq(schema.evaluations.userId, userId))
-    .orderBy(asc(schema.evaluations.createdAt), asc(schema.evaluations.rowIndex));
-  // A stable, human-friendly number per user (LEAP-1, LEAP-2…), oldest first.
-  return rows.map((r, i) => ({ ...r, rowIndex: undefined, number: i + 1 })).reverse();
+    .orderBy(desc(schema.evaluations.seq));
+  return rows;
 }
 
 export type EvaluationDetail = EvaluationRow & {
@@ -91,16 +100,33 @@ export type EvaluationDetail = EvaluationRow & {
 
 export async function getEvaluation(userId: string, id: string): Promise<EvaluationDetail | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const all = await listEvaluations(userId);
-  const row = all.find((r) => r.id === id);
-  if (!row) return null;
   const d = await db();
-  const [full] = await d
-    .select({ jdText: schema.evaluations.jdText, guardFlags: schema.evaluations.guardFlags, result: schema.evaluations.result })
-    .from(schema.evaluations)
-    .where(and(eq(schema.evaluations.id, id), eq(schema.evaluations.userId, userId)));
-  if (!full) return null;
-  return { ...row, jdText: full.jdText, guardFlags: full.guardFlags, result: full.result as FinalEvaluation | null };
+  const e = schema.evaluations;
+  const [row] = await d
+    .select({
+      id: e.id,
+      number: e.seq,
+      status: e.status,
+      source: e.source,
+      company: e.company,
+      role: e.role,
+      location: e.location,
+      url: e.url,
+      total: e.total,
+      decision: e.decision,
+      verdict: sql<string | null>`${e.result}->>'verdict'`,
+      error: e.error,
+      batchId: e.batchId,
+      createdAt: e.createdAt,
+      evaluatedAt: e.evaluatedAt,
+      jdText: e.jdText,
+      guardFlags: e.guardFlags,
+      result: e.result,
+    })
+    .from(e)
+    .where(and(eq(e.id, id), eq(e.userId, userId)));
+  if (!row) return null;
+  return { ...row, result: row.result as FinalEvaluation | null };
 }
 
 export async function listWatchlist(userId: string) {
