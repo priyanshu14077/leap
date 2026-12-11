@@ -7,13 +7,13 @@ export function keywords(text: string): string[] {
   return [...new Set(text.toLowerCase().split(/[^a-z0-9+#.]+/).filter((w) => w.length > 1 && !STOP.has(w)))];
 }
 
-export type RankedPosting = Posting & { score: number; matched: string[] };
+export type RankedPosting<T extends Posting = Posting> = T & { score: number; matched: string[] };
 
 /**
  * Cheap local ranking, no LLM: overlap between the user's target-role keywords and the posting.
  * Title hits weigh 3×, JD hits 1×; score is 0–100.
  */
-export function rankPostings(postings: Posting[], targetText: string): RankedPosting[] {
+export function rankPostings<T extends Posting>(postings: T[], targetText: string): RankedPosting<T>[] {
   const kws = keywords(targetText);
   if (kws.length === 0) return postings.map((p) => ({ ...p, score: 0, matched: [] }));
   const max = kws.length * 4;
@@ -33,5 +33,5 @@ export function rankPostings(postings: Posting[], targetText: string): RankedPos
     })
     // At least a fifth of the possible overlap, so a single shared word doesn't count as related.
     .filter((p) => p.score >= 20)
-    .sort((a, b) => b.score - a.score || (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
+    .sort((a, b) => b.score - a.score || Date.parse(b.posted_at ?? "") - Date.parse(a.posted_at ?? "") || 0);
 }
