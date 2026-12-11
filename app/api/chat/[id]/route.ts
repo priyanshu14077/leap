@@ -5,13 +5,17 @@ import { and, asc, eq } from "drizzle-orm";
 import { CHAT_RULES, MAX_CHAT_CHARS } from "@/lib/chat";
 import { FALLBACK, MODEL, UserFacingError, assertWithinLimit, claude, describeError, logUsage } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
-import { currentUser } from "@/lib/session";
+import { ensureUser } from "@/lib/data";
+import { getUser } from "@/lib/dal";
 
 const sse = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
 const strip = (s: string) => s.replace(/<\/?(job_posting|profile|targets|evaluation)\b[^>]*>/gi, "");
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const user = await currentUser();
+  // A fetch, not a navigation: answer 401 instead of redirecting to the sign-in page.
+  const user = await getUser();
+  if (!user) return Response.json({ error: "Your session ended. Sign in again to keep chatting." }, { status: 401 });
+  await ensureUser(user);
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Not found" }, { status: 404 });
   const body = (await req.json().catch(() => null)) as { message?: unknown } | null;
@@ -29,7 +33,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await assertWithinLimit(user.id, "chat");
     client = claude();
   } catch (e) {
-    return Response.json({ error: describeError(e) }, { status: 429 });
+    const limited = e instanceof UserFacingError && e.message.startsWith("Daily limit");
+    return Response.json({ error: describeError(e) }, { status: limited ? 429 : 503 });
   }
 
   const history = await d

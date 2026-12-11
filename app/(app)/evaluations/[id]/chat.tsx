@@ -32,9 +32,11 @@ export function Chat({ evaluationId, initial }: { evaluationId: string; initial:
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(body?.error ?? "Chat failed.");
       }
+      if (!res.headers.get("content-type")?.startsWith("text/event-stream")) throw new Error("Chat failed. Reload the page and try again.");
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
+      let finished = false;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -44,12 +46,14 @@ export function Chat({ evaluationId, initial }: { evaluationId: string; initial:
         for (const ev of events) {
           const line = ev.trim();
           if (!line.startsWith("data:")) continue;
-          const data = JSON.parse(line.slice(5)) as { t?: string; error?: string };
+          const data = JSON.parse(line.slice(5)) as { t?: string; error?: string; done?: boolean };
           if (data.t) append(data.t);
+          if (data.done) finished = true;
           if (data.error) throw new Error(data.error);
         }
         endRef.current?.scrollIntoView({ block: "nearest" });
       }
+      if (!finished) throw new Error("The reply was cut off. Try again.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Chat failed.");
       setItems((xs) => xs.filter((x) => !(x.id === assistantId && !x.content)));
