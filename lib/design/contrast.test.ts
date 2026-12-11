@@ -48,3 +48,28 @@ describe("design tokens meet WCAG AA", () => {
     expect(contrast(token("on-accent"), token("accent"))).toBeLessThan(4.5);
   });
 });
+
+describe("console palette meets WCAG AA", () => {
+  const block = css.slice(css.indexOf("html:has([data-console]) {"));
+  const c = (name: string) => {
+    const m = block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`));
+    return (m ? m[1] : token(name)).toLowerCase();
+  };
+  const raisedC = c("surface-raised");
+  const tintC = (name: string, pct: number) => mix(token(name), raisedC, pct);
+  const consolePairs: Array<[string, string, string, string, number]> = [
+    ["ink", c("ink"), "surface", c("surface"), 4.5],
+    ["ink-muted", c("ink-muted"), "surface", c("surface"), 4.5],
+    ["ink-muted", c("ink-muted"), "surface-raised", raisedC, 4.5],
+    ["accent-strong", c("accent-strong"), "surface", c("surface"), 4.5],
+    ["ochre-ink", c("ochre-ink"), "surface-raised", raisedC, 4.5],
+    ["terracotta-ink", c("terracotta-ink"), "surface-raised", raisedC, 4.5],
+    ["accent-strong", c("accent-strong"), "accent-tint", tintC("accent", 0.14), 4.5],
+    ["ochre-ink", c("ochre-ink"), "ochre-tint", tintC("ochre", 0.16), 4.5],
+    ["terracotta-ink", c("terracotta-ink"), "terracotta-tint", tintC("terracotta", 0.14), 4.5],
+    ["accent (bar)", c("accent"), "surface-raised", raisedC, 3],
+  ];
+  it.each(consolePairs)("%s on %s", (_f, fg, _b, bg, min) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(min);
+  });
+});

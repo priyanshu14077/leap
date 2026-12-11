@@ -132,6 +132,31 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/*
+  Console palette: neutral greys in the manner of an issue tracker, so the verdict colours are
+  the only colour on screen. Applies whenever the console shell is mounted (overlays included,
+  since they portal to <body>). Checked in lib/design/contrast.test.ts.
+*/
+html:has([data-console]) {
+  --canvas: #f3f3f2;
+  --surface: #f3f3f2;
+  --surface-raised: #fcfcfc;
+  --ink: #1f2023;
+  --ink-muted: #676a70;
+  --hairline: rgba(20, 22, 26, 0.075);
+  --hairline-strong: rgba(20, 22, 26, 0.14);
+  --overlay-shadow: 0 0 0 1px var(--hairline), 0 16px 40px -12px rgba(20, 22, 26, 0.22);
+  --scrim: rgba(20, 22, 26, 0.18);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Inside the console, numbers stay in the UI face (tabular figures) rather than monospace. */
+html:has([data-console]) .tabular {
+  font-family: var(--font-sans);
+  font-weight: inherit;
+}
+
 /* 4px spacing grid: Tailwind's default spacing unit is already 0.25rem = 4px. */
 
 @layer base {
