@@ -82,10 +82,10 @@ export function EvaluationDetailView({ ev, chat, prevId, nextId }: { ev: Evaluat
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <div className="min-w-0 flex-1 lg:overflow-y-auto">
-          <article className="mx-auto flex max-w-[780px] flex-col gap-8 px-5 py-8 sm:px-10">
+          <article className="mx-auto flex max-w-[780px] flex-col gap-7 px-5 py-7 sm:px-10">
             <header className="flex flex-col gap-1.5">
-              <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-ink">{ev.role || (busy ? "Reading posting…" : "Untitled role")}</h1>
-              <p className="text-[14px] text-ink-muted">{[ev.company, ev.location].filter(Boolean).join(" · ") || " "}</p>
+              <h1 className="text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-ink">{ev.role || (busy ? "Reading posting…" : "Untitled role")}</h1>
+              <p className="text-[13px] text-ink-muted">{[ev.company, ev.location].filter(Boolean).join(" · ") || " "}</p>
             </header>
 
             {busy && <Progress status={ev.status} />}
@@ -117,7 +117,7 @@ export function EvaluationDetailView({ ev, chat, prevId, nextId }: { ev: Evaluat
                   <Section title="Strengths">
                     <ul className="flex flex-col gap-2">
                       {r.strengths.map((s) => (
-                        <li key={s} className="flex gap-2 text-[14px] leading-[21px] text-ink">
+                        <li key={s} className="flex gap-2 text-[13px] leading-[20px] text-ink">
                           <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
                           {s}
                         </li>
@@ -128,21 +128,21 @@ export function EvaluationDetailView({ ev, chat, prevId, nextId }: { ev: Evaluat
                     {r.ask_before_commit.length ? (
                       <ol className="flex flex-col gap-2">
                         {r.ask_before_commit.map((q, i) => (
-                          <li key={q} className="flex gap-2 text-[14px] leading-[21px] text-ink">
+                          <li key={q} className="flex gap-2 text-[13px] leading-[20px] text-ink">
                             <span className="tabular text-ink-muted">{i + 1}.</span>
                             {q}
                           </li>
                         ))}
                       </ol>
                     ) : (
-                      <p className="text-[14px] text-ink-muted">The posting answers the usual questions.</p>
+                      <p className="text-[13px] text-ink-muted">The posting answers the usual questions.</p>
                     )}
                   </Section>
                 </div>
 
                 <Section title="Gaps" count={r.gaps.length}>
                   {r.gaps.length === 0 ? (
-                    <p className="text-[14px] text-ink-muted">No gaps worth naming.</p>
+                    <p className="text-[13px] text-ink-muted">No gaps worth naming.</p>
                   ) : (
                     <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-card border border-hairline">
                       {r.gaps.map((g) => (
@@ -172,7 +172,7 @@ export function EvaluationDetailView({ ev, chat, prevId, nextId }: { ev: Evaluat
                         <p className="text-[12px] font-medium text-ink-muted">Lead with</p>
                         <ul className="flex flex-col gap-1.5">
                           {r.tailoring.lead_with.map((b) => (
-                            <li key={b} className="border-l-2 border-accent pl-3 text-[14px] leading-[21px] text-ink">
+                            <li key={b} className="border-l-2 border-accent pl-3 text-[13px] leading-[20px] text-ink">
                               {b}
                             </li>
                           ))}
