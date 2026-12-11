@@ -12,11 +12,11 @@ const ENDPOINT: Record<AtsKind, (slug: string) => string> = {
 export class AtsError extends Error {}
 
 /**
- * 6-hour cache of normalized boards, in process memory. Next's fetch cache can't be used: large
+ * 1-hour cache of normalized boards, in process memory. Next's fetch cache can't be used: large
  * boards are 5–10 MB, over its 2 MB per-entry limit, so they would silently never be cached.
  * Per-instance on serverless, which is fine for a cache.
  */
-const TTL_MS = 6 * 60 * 60 * 1000;
+const TTL_MS = 60 * 60 * 1000;
 type Entry = { at: number; jobs: Promise<Posting[]> };
 const g = globalThis as unknown as { __leapAts?: Map<string, Entry> };
 const cache: Map<string, Entry> = (g.__leapAts ??= new Map());

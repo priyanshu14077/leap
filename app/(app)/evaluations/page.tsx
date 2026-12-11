@@ -7,7 +7,7 @@ import { EvaluationList } from "./list";
 
 export const metadata: Metadata = { title: "Evaluations" };
 
-const VIEWS = ["all", "active", "strong", "apply", "consider", "skip"] as const;
+const VIEWS = ["all", "attention", "active", "strong", "apply", "consider", "skip"] as const;
 export type View = (typeof VIEWS)[number];
 
 export default async function EvaluationsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {

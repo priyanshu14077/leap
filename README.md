@@ -20,14 +20,16 @@ Educational, non-commercial project. Resumes and job posts are processed by Anth
 - **Verdict.** Requirements matched against quoted profile evidence, strengths, gaps with honest
   mitigations, a tailoring plan, questions to ask, and a legitimacy read.
 - **Chat.** Ask about any verdict. Answers may only use your confirmed profile.
-- **Related jobs.** Follow public Greenhouse, Lever and Ashby boards; open roles are ranked locally
+- **Related jobs.** Follow public Greenhouse, Lever and Ashby boards. Only roles first published in
+  the last 7 days are shown (boards are re-fetched hourly), ranked locally
   against your target roles (no AI calls).
 - **Export.** Every evaluation as `.xlsx`, with your original spreadsheet columns kept.
 
 ## Run it locally
 
 No external services are needed to explore the console. Without `DATABASE_URL`, Leap uses an
-embedded Postgres in `.data/pglite`; without `BLOB_READ_WRITE_TOKEN`, files go to `.data/blobs`.
+embedded Postgres in `.data/pglite`; without `AWS_ENDPOINT_URL_S3`, files go to `.data/blobs`;
+without `NEON_AUTH_BASE_URL`, sign-in is off and everything belongs to one local user.
 
 ```bash
 pnpm install
@@ -46,14 +48,27 @@ cp .env.example .env.local
 `DATABASE_URL` is set. Stop the dev server first (PGlite allows one process at a time).
 `pnpm seed:demo --reset` wipes the local user's data before seeding.
 
-### With Neon and Vercel Blob
+### With Neon (database, auth and file storage)
+
+| Variable | Where it comes from |
+|---|---|
+| `DATABASE_URL` | Neon Console → Connect → pooled connection string |
+| `NEON_AUTH_BASE_URL` | Neon Console → Auth → Settings → Auth URL |
+| `NEON_AUTH_COOKIE_SECRET` | You generate it: `openssl rand -base64 32` (same value in every environment) |
+| `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | Neon Object Storage (`neon deploy` writes them, or `neon credentials create --scope storage:read --scope storage:write`) |
+| `S3_BUCKET` | Optional, defaults to `uploads` |
 
 ```bash
-# .env.local
-DATABASE_URL=postgres://...       # Neon pooled connection string
-BLOB_READ_WRITE_TOKEN=...         # Vercel Blob
-pnpm db:migrate
+pnpm db:migrate     # creates Leap's tables next to Neon Auth's neon_auth schema
+pnpm build && pnpm start
 ```
+
+Console pages redirect to `/auth/sign-in` when signed out. Every page, route handler and server
+action also checks the session itself (`lib/dal.ts`); the proxy check is only a convenience.
+In production, add your site URL under Neon Console → Auth → Configuration → Domains.
+
+If you run the server from a shell that sets `ANTHROPIC_BASE_URL` (some tools do), unset it, or
+your key is sent to that proxy instead of Anthropic.
 
 All environment variables are server-only. None may use the `NEXT_PUBLIC_` prefix.
 
@@ -89,7 +104,8 @@ authorization and no sponsorship ≤ 2.5; a deal-breaker ≤ 2.0. Bands: ≥ 4.5
   `CLAUDE_DISABLED=true` turns every Claude call off.
 - **Data.** Every query is scoped to the user id; resumes are private and served through an
   ownership check. Settings → Delete my data removes everything.
-- **Sign-in** is not wired in yet: the app runs as a single local user (`lib/dal.ts`).
+- **Sign-in** is Neon Auth (email and password). Resumes live in a private Neon bucket and are
+  only served through an ownership check.
 
 ## Scripts
 

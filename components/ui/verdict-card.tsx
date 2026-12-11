@@ -2,7 +2,6 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { decisionFill, type Decision } from "@/lib/eval/decision";
-import { ScoreGauge } from "./score-gauge";
 import { StatusPill } from "./status-pill";
 
 export type DimensionKey = "cv_match" | "target_fit" | "level_fit" | "logistics" | "compensation" | "legitimacy";
@@ -28,11 +27,16 @@ export type VerdictCardProps = {
 export function VerdictCard({ total, decision, verdict, scores, caps, injectionFlags }: VerdictCardProps) {
   return (
     <article className="overflow-hidden rounded-card border border-hairline bg-surface-raised">
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start">
-        <ScoreGauge total={total} decision={decision} />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+      <div className="flex flex-col gap-3 px-5 pt-4 pb-4">
+        <div className="flex items-center gap-3">
+          <span className="text-[28px] leading-none font-semibold tracking-[-0.02em] text-ink tabular-nums" aria-label={`Score ${total.toFixed(1)} out of 5`}>
+            {total.toFixed(1)}
+            <span className="ml-1 text-[13px] font-normal tracking-normal text-ink-muted">/ 5</span>
+          </span>
           <StatusPill kind={decision} />
-          <p className="font-serif text-title text-ink">{verdict}</p>
+        </div>
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <p className="text-[14px] leading-[21px] text-ink">{verdict}</p>
           {caps.length > 0 && (
             <ul className="flex flex-col gap-0.5">
               {caps.map((c) => (
@@ -45,7 +49,7 @@ export function VerdictCard({ total, decision, verdict, scores, caps, injectionF
         </div>
       </div>
 
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-hairline px-5 py-4 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 border-t border-hairline px-5 py-4 sm:grid-cols-3">
         {DIMENSIONS.map((d) => (
           <DimensionBar key={d.key} label={d.label} weight={d.weight} value={scores[d.key]} fill={decisionFill[decision]} />
         ))}
@@ -74,11 +78,11 @@ function DimensionBar({ label, weight, value, fill }: { label: string; weight: n
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-meta text-ink-muted">
-          {label} <span className="tabular">×{weight.toFixed(2)}</span>
+          {label} <span className="tabular-nums opacity-70">×{weight.toFixed(2)}</span>
         </dt>
-        <dd className="tabular text-score text-ink">{value.toFixed(1)}</dd>
+        <dd className="text-[13px] font-medium text-ink tabular-nums">{value.toFixed(1)}</dd>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-hairline" aria-hidden>
+      <div className="h-[3px] overflow-hidden rounded-full bg-hairline" aria-hidden>
         <motion.div
           className="h-full rounded-full"
           style={{ background: fill }}

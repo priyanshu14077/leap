@@ -23,7 +23,7 @@ export async function uploadResume(_prev: unknown, formData: FormData): Promise<
 
   const d = await db();
   const safeName = file.name.replace(/[^\w.-]+/g, "_").slice(-80) || "resume.pdf";
-  const pathname = await putPrivate(`resumes/${user.id}/${crypto.randomUUID()}-${safeName}`, buf, "application/pdf");
+  const pathname = await putPrivate(`resumes/${user.id}/${safeName}`, buf, "application/pdf");
   const [resume] = await d
     .insert(schema.resumes)
     .values({ userId: user.id, blobPathname: pathname, filename: file.name.slice(0, 200), sizeBytes: file.size, pages: Math.max(pages, 1) })

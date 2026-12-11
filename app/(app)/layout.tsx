@@ -1,6 +1,7 @@
 import { ConsoleShell, type ShellData } from "@/components/console/shell";
 import { DAILY_LIMITS, claudeStatus, usedToday } from "@/lib/claude";
 import { getProfileState, listEvaluations } from "@/lib/data";
+import { authEnabled } from "@/lib/auth/server";
 import { currentUser } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     },
     setup: { resume: !!profile.resume, profile: !!profile.profile, targets: !!profile.targets, claude: claudeStatus().ready },
     usage: { evaluate, evaluateLimit: DAILY_LIMITS.evaluate, chat, chatLimit: DAILY_LIMITS.chat },
+    account: authEnabled() ? { name: user.name, email: user.email } : null,
   };
   return <ConsoleShell data={data}>{children}</ConsoleShell>;
 }

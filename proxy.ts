@@ -1,25 +1,53 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { DEFAULT_AUTH_SKIP_ROUTES, processAuthMiddleware } from "@neon/auth/server";
 import { buildCsp, createNonce } from "@/lib/security/csp";
 
-// Sets a per-request nonce CSP. Authorization is NOT done here; every page, route handler
-// and server action checks the session itself through lib/dal.ts.
-export function proxy(request: NextRequest) {
+const CONSOLE = ["/evaluations", "/profile", "/related", "/settings"];
+const isConsole = (p: string) => CONSOLE.some((r) => p === r || p.startsWith(r + "/"));
+
+/**
+ * 1. Console routes: Neon Auth refreshes the session cookie or redirects to sign-in.
+ *    (A convenience only: every page and action checks the session itself via lib/dal.ts.)
+ * 2. Every page: a per-request nonce CSP.
+ */
+export async function proxy(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers);
+  const setCookies: string[] = [];
+
+  if (process.env.NEON_AUTH_BASE_URL && isConsole(request.nextUrl.pathname)) {
+    const result = await processAuthMiddleware({
+      request,
+      pathname: request.nextUrl.pathname,
+      skipRoutes: DEFAULT_AUTH_SKIP_ROUTES,
+      loginUrl: "/auth/sign-in",
+      baseUrl: process.env.NEON_AUTH_BASE_URL,
+      cookieSecret: process.env.NEON_AUTH_COOKIE_SECRET ?? "",
+      sameSite: "lax",
+    });
+    if (result.action !== "allow") {
+      const res = NextResponse.redirect(result.redirectUrl);
+      for (const c of result.cookies ?? []) res.headers.append("Set-Cookie", c);
+      return res;
+    }
+    for (const [k, v] of Object.entries(result.headers ?? {})) requestHeaders.set(k, v);
+    setCookies.push(...(result.cookies ?? []));
+  }
+
   const nonce = createNonce();
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
-
-  const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  for (const c of setCookies) response.headers.append("Set-Cookie", c);
   return response;
 }
 
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      source: "/((?!api|_next/static|_next/image|favicon.ico|icon.svg).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

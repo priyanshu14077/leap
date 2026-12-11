@@ -17,11 +17,11 @@ const matchStyle = {
 export function RequirementTable({ requirements }: { requirements: Requirement[] }) {
   return (
     <div className="overflow-x-auto rounded-card border border-hairline">
-      <table className="w-full border-collapse text-left text-ui">
-        <thead className="bg-surface">
-          <tr className="border-b border-hairline-strong">
+      <table className="w-full border-collapse text-left text-[13px]">
+        <thead>
+          <tr className="border-b border-hairline">
             {["Requirement", "Importance", "Match", "Evidence from your profile"].map((h) => (
-              <th key={h} scope="col" className="meta-caps h-10 px-3 font-medium text-ink-muted">
+              <th key={h} scope="col" className="h-8 px-3 text-[12px] font-normal text-ink-muted">
                 {h}
               </th>
             ))}
@@ -32,15 +32,15 @@ export function RequirementTable({ requirements }: { requirements: Requirement[]
             const m = matchStyle[r.match];
             return (
               <tr key={i} className="border-b border-hairline last:border-0">
-                <td className="px-3 py-2.5 text-ink">{r.text}</td>
-                <td className="px-3 py-2.5 text-meta whitespace-nowrap text-ink-muted">
+                <td className="px-3 py-2 text-ink">{r.text}</td>
+                <td className="px-3 py-2 text-meta whitespace-nowrap text-ink-muted">
                   {r.importance}
                   {r.evidence === "structural" && " · implied"}
                 </td>
-                <td className={cn("px-3 py-2.5 font-medium whitespace-nowrap", m.cls)}>
+                <td className={cn("px-3 py-2 font-medium whitespace-nowrap", m.cls)}>
                   <span aria-hidden>{m.icon}</span> {m.label}
                 </td>
-                <td className="max-w-[18rem] px-3 py-2.5">
+                <td className="max-w-[18rem] px-3 py-2">
                   {r.profile_evidence ? (
                     <span className="block truncate text-ink-muted italic" title={r.profile_evidence}>
                       “{r.profile_evidence}”

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { AtsError, fetchBoard } from "@/lib/ats/fetch";
 import { getProfileState, listEvaluations, listWatchlist } from "@/lib/data";
-import { rankPostings } from "@/lib/related";
+import { RECENT_DAYS } from "@/lib/jobs";
+import { loadJobFeed } from "@/lib/jobs.loader";
 import { currentUser } from "@/lib/session";
 import { RelatedView, type RelatedPosting } from "./view";
 
@@ -13,20 +13,14 @@ export default async function RelatedPage() {
   const targetText = (profile.targets?.roles ?? []).map((r) => `${r.name} ${r.description}`).join(" ");
   const evaluated = new Map(evals.filter((e) => e.url).map((e) => [e.url!, e.id]));
 
-  const boards = await Promise.all(
-    companies.map(async (c) => {
-      try {
-        return { company: c, postings: await fetchBoard(c.ats, c.slug, c.name), error: null as string | null };
-      } catch (e) {
-        return { company: c, postings: [], error: e instanceof AtsError ? e.message : "Couldn't load this board." };
-      }
-    }),
+  const feed = await loadJobFeed(
+    companies.map((c) => ({ id: c.id, name: c.name, ats: c.ats, slug: c.slug })),
+    targetText,
   );
 
-  const all = boards.flatMap((b) => b.postings.map((p) => ({ ...p, companyId: b.company.id })));
-  const ranked: RelatedPosting[] = rankPostings(all, targetText).map((p) => ({
+  const postings: RelatedPosting[] = feed.postings.slice(0, 200).map((p) => ({
     id: p.id,
-    companyId: (p as typeof p & { companyId: string }).companyId,
+    companyId: p.companyId,
     company: p.company,
     title: p.title,
     location: p.location,
@@ -39,9 +33,12 @@ export default async function RelatedPage() {
 
   return (
     <RelatedView
-      postings={ranked.slice(0, 200)}
-      companies={boards.map((b) => ({ id: b.company.id, name: b.company.name, ats: b.company.ats, slug: b.company.slug, open: b.postings.length, error: b.error }))}
+      postings={postings}
+      companies={feed.boards}
       hasTargets={targetText.trim().length > 0}
+      days={RECENT_DAYS}
+      olderHidden={feed.olderHidden}
+      undatedHidden={feed.undatedHidden}
     />
   );
 }
