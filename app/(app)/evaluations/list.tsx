@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AutoRefresh } from "@/components/console/auto-refresh";
 import { PageHeader } from "@/components/console/page-header";
 import { isTyping, useConsole } from "@/components/console/shell";
-import { KIND_LABEL, StatusIcon, rowKind, type StatusKind } from "@/components/console/status-icon";
+import { StatusIcon, rowKind, type StatusKind } from "@/components/console/status-icon";
 import { useToast } from "@/components/ui/toast";
 import { deleteEvaluations, retryEvaluations } from "@/lib/actions/evaluations";
 import { cn } from "@/lib/cn";
@@ -16,16 +16,24 @@ import type { EvaluationRow } from "@/lib/data";
 import { fade, spring } from "@/lib/design/motion";
 import type { View } from "./page";
 
-const GROUP_ORDER: StatusKind[] = ["evaluating", "queued", "needs_input", "failed", "Strong apply", "Apply", "Consider", "Skip"];
+const VERDICTS: StatusKind[] = ["Strong apply", "Apply", "Consider", "Skip"];
+/** Three calm buckets instead of one header per state: the status icon on each row carries the rest. */
+const BUCKETS: { key: string; label: string; icon: StatusKind; kinds: StatusKind[] }[] = [
+  { key: "attention", label: "Needs attention", icon: "needs_input", kinds: ["needs_input", "failed"] },
+  { key: "progress", label: "In progress", icon: "evaluating", kinds: ["evaluating", "queued"] },
+  { key: "done", label: "Evaluated", icon: "Strong apply", kinds: VERDICTS },
+];
 const VIEW_KINDS: Record<View, StatusKind[]> = {
-  all: GROUP_ORDER,
+  all: [...VERDICTS, "evaluating", "queued", "needs_input", "failed"],
+  attention: ["needs_input", "failed"],
   active: ["evaluating", "queued", "needs_input", "failed"],
   strong: ["Strong apply"],
   apply: ["Apply"],
   consider: ["Consider"],
   skip: ["Skip"],
 };
-const VIEW_TITLE: Record<View, string> = { all: "All evaluations", active: "In progress", strong: "Strong apply", apply: "Apply", consider: "Consider", skip: "Skip" };
+const VIEW_TITLE: Record<View, string> = { all: "All", attention: "Needs attention", active: "In progress", strong: "Strong apply", apply: "Apply", consider: "Consider", skip: "Skip" };
+const TABS: View[] = ["all", "strong", "apply", "consider", "skip"];
 
 const scoreTone = (t: number) => (t >= 4 ? "text-accent-strong" : t >= 3 ? "text-ochre-ink" : "text-terracotta-ink");
 const shortDate = (d: Date) => new Date(d).toLocaleDateString("en", { month: "short", day: "numeric" });
@@ -37,7 +45,7 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
   const toast = useToast();
   const { newEvaluation } = useConsole();
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<StatusKind>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [cursor, setCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
@@ -51,12 +59,14 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
 
   const groups = useMemo(
     () =>
-      VIEW_KINDS[view]
-        .map((k) => ({ kind: k, rows: filtered.filter((r) => rowKind(r) === k).sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || b.number - a.number) }))
-        .filter((g) => g.rows.length > 0),
-    [filtered, view],
+      BUCKETS.map((b) => ({
+        ...b,
+        rows: filtered.filter((r) => b.kinds.includes(rowKind(r))).sort((a, b2) => (b2.total ?? 0) - (a.total ?? 0) || b2.number - a.number),
+      })).filter((g) => g.rows.length > 0),
+    [filtered],
   );
-  const visible = useMemo(() => groups.flatMap((g) => (collapsed.has(g.kind) ? [] : g.rows)), [groups, collapsed]);
+  const showHeaders = groups.length > 1;
+  const visible = useMemo(() => groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.rows)), [groups, collapsed]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -93,36 +103,57 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
       <PageHeader
         title={
           <>
-            <span className="text-ink-muted">Evaluations</span>
-            <ChevronRight aria-hidden className="size-3.5 text-ink-muted" />
-            <span>{VIEW_TITLE[view]}</span>
-            <span className="tabular text-[12px] font-normal text-ink-muted">{filtered.length}</span>
+            <span>Evaluations</span>
+            {!TABS.includes(view) && (
+              <>
+                <ChevronRight aria-hidden className="size-3.5 text-ink-muted" />
+                <span>{VIEW_TITLE[view]}</span>
+              </>
+            )}
           </>
         }
         actions={
           <>
-            <label className="hidden h-7 items-center gap-1.5 rounded-input border border-hairline px-2 focus-within:border-hairline-strong sm:flex">
-              <Search aria-hidden className="size-3.5 text-ink-muted" />
+            <label className="hidden h-7 items-center gap-1.5 rounded-input px-2 text-ink-muted focus-within:bg-surface hover:bg-surface sm:flex">
+              <Search aria-hidden className="size-3.5" />
               <input
                 ref={searchRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), setQuery(""))}
-                placeholder="Filter…"
+                placeholder="Filter"
                 aria-label="Filter evaluations"
-                className="w-36 bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-muted"
+                className="w-28 bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-muted"
               />
-              <kbd className="tabular text-[10px] text-ink-muted">F</kbd>
             </label>
             <a href="/api/export" className="grid size-7 place-items-center rounded-input text-ink-muted hover:bg-surface hover:text-ink" title="Export .xlsx" aria-label="Export .xlsx">
               <Download className="size-3.5" />
             </a>
-            <button type="button" onClick={() => newEvaluation()} className="flex h-7 items-center gap-1.5 rounded-input bg-accent-strong px-2.5 text-[12px] font-medium text-on-accent hover:bg-accent-deep">
-              <Plus className="size-3.5" /> New <kbd className="tabular rounded-[3px] bg-on-accent/15 px-1 text-[10px]">C</kbd>
+            <button type="button" onClick={() => newEvaluation()} className="flex h-7 items-center gap-1.5 rounded-input bg-accent-strong px-2.5 text-[12px] font-medium text-on-accent hover:bg-accent-deep" title="New evaluation  C">
+              <Plus className="size-3.5" /> <span className="hidden sm:inline">New evaluation</span>
             </button>
           </>
         }
-      />
+      >
+        {TABS.includes(view) && (
+          <nav aria-label="Views" className="hidden min-w-0 items-center gap-1 overflow-x-auto md:flex">
+            {TABS.map((t) => (
+              <Link
+                key={t}
+                href={t === "all" ? "/evaluations" : `/evaluations?view=${t}`}
+                aria-current={view === t ? "page" : undefined}
+                className={cn(
+                  "flex h-6 shrink-0 items-center gap-1.5 rounded-input px-2 text-[12px] whitespace-nowrap no-underline transition-colors duration-[100ms]",
+                  view === t ? "bg-surface text-ink shadow-[0_0_0_1px_var(--hairline-strong)]" : "text-ink-muted hover:bg-surface hover:text-ink",
+                )}
+              >
+                {t !== "all" && <StatusIcon kind={VIEW_KINDS[t][0]} className="size-3" />}
+                {VIEW_TITLE[t]}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
@@ -132,19 +163,21 @@ export function EvaluationList({ rows, view, setup }: { rows: EvaluationRow[]; v
         ) : (
           <div role="grid" aria-label="Evaluations">
             {groups.map((g) => (
-              <section key={g.kind}>
-                <button
-                  type="button"
-                  onClick={() => setCollapsed((s) => toggle(s, g.kind))}
-                  className="sticky top-0 z-10 flex h-9 w-full items-center gap-2 border-b border-hairline bg-surface px-4 text-left"
-                  aria-expanded={!collapsed.has(g.kind)}
-                >
-                  <ChevronRight aria-hidden className={cn("size-3 text-ink-muted transition-transform duration-[120ms]", !collapsed.has(g.kind) && "rotate-90")} />
-                  <StatusIcon kind={g.kind} />
-                  <span className="text-[13px] font-medium text-ink">{KIND_LABEL[g.kind]}</span>
-                  <span className="tabular text-[12px] text-ink-muted">{g.rows.length}</span>
-                </button>
-                {!collapsed.has(g.kind) &&
+              <section key={g.key}>
+                {showHeaders && (
+                  <button
+                    type="button"
+                    onClick={() => setCollapsed((s) => toggle(s, g.key))}
+                    className="sticky top-0 z-10 flex h-8 w-full items-center gap-2 bg-surface px-4 text-left"
+                    aria-expanded={!collapsed.has(g.key)}
+                  >
+                    <ChevronRight aria-hidden className={cn("size-3 text-ink-muted transition-transform duration-[120ms]", !collapsed.has(g.key) && "rotate-90")} />
+                    <StatusIcon kind={g.icon} className="animate-none" />
+                    <span className="text-[12px] font-medium text-ink">{g.label}</span>
+                    <span className="text-[12px] text-ink-muted tabular-nums">{g.rows.length}</span>
+                  </button>
+                )}
+                {!collapsed.has(g.key) &&
                   g.rows.map((r) => (
                     <Row
                       key={r.id}
@@ -225,10 +258,9 @@ function Row({ row: r, active, selected, onSelect, onHover }: { row: EvaluationR
     <div
       role="row"
       onMouseEnter={onHover}
-      className={cn("group relative flex h-10 items-center border-b border-hairline transition-colors duration-[80ms]", selected ? "bg-accent-tint" : active ? "bg-surface" : "hover:bg-surface")}
+      className={cn("group relative flex h-9 items-center transition-colors duration-[60ms]", selected ? "bg-accent-tint" : active ? "bg-surface" : "hover:bg-surface")}
     >
-      {active && <motion.span layoutId="row-bar" transition={spring} aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-accent-strong" />}
-      <span className="flex w-9 shrink-0 justify-center">
+      <span className="flex w-8 shrink-0 justify-center">
         <input
           type="checkbox"
           checked={selected}
@@ -237,17 +269,21 @@ function Row({ row: r, active, selected, onSelect, onHover }: { row: EvaluationR
           className={cn("size-3.5 accent-[var(--accent-strong)]", selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}
         />
       </span>
-      <Link href={`/evaluations/${r.id}`} className="flex h-full min-w-0 flex-1 items-center gap-3 pr-4 no-underline">
-        <span className="tabular hidden w-16 shrink-0 text-[12px] text-ink-muted sm:block">LEAP-{r.number}</span>
+      <Link href={`/evaluations/${r.id}`} className="flex h-full min-w-0 flex-1 items-center gap-2.5 pr-4 no-underline">
+        <span className="hidden w-14 shrink-0 text-[12px] text-ink-muted tabular-nums sm:block">LEAP-{r.number}</span>
         <StatusIcon kind={kind} />
-        <span className="min-w-0 truncate text-[13px] font-medium text-ink">{title}</span>
+        <span className="min-w-0 truncate text-[13px] text-ink">{title}</span>
         {r.company && <span className="hidden min-w-0 shrink truncate text-[13px] text-ink-muted sm:block">{r.company}</span>}
-        <span className="ml-auto flex shrink-0 items-center gap-3">
-          {r.status === "needs_input" && <span className="rounded-pill bg-ochre-tint px-1.5 py-0.5 text-[11px] font-medium text-ochre-ink">Needs JD</span>}
-          {r.status === "failed" && <span className="max-w-48 truncate text-[12px] text-terracotta-ink">{r.error}</span>}
-          {r.location && <span className="hidden max-w-40 truncate rounded-pill border border-hairline px-1.5 py-0.5 text-[11px] text-ink-muted md:block">{r.location}</span>}
-          <span className={cn("tabular w-8 text-right text-[13px] font-medium", r.total != null ? scoreTone(r.total) : "text-ink-muted")}>{r.total != null ? r.total.toFixed(1) : "—"}</span>
-          <span className="tabular hidden w-12 text-right text-[12px] text-ink-muted sm:block">{shortDate(r.evaluatedAt ?? r.createdAt)}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-4 text-[12px]">
+          {r.status === "needs_input" && <span className="hidden text-ochre-ink sm:inline">Needs job description</span>}
+          {r.status === "failed" && (
+            <span className="hidden text-terracotta-ink sm:inline" title={r.error ?? undefined}>
+              Failed
+            </span>
+          )}
+          {r.location && <span className="hidden max-w-40 truncate text-ink-muted lg:block">{r.location}</span>}
+          <span className={cn("w-7 text-right font-medium tabular-nums", r.total != null ? scoreTone(r.total) : "text-ink-muted")}>{r.total != null ? r.total.toFixed(1) : ""}</span>
+          <span className="hidden w-14 text-right whitespace-nowrap text-ink-muted tabular-nums sm:block">{shortDate(r.evaluatedAt ?? r.createdAt)}</span>
         </span>
       </Link>
     </div>
@@ -263,10 +299,10 @@ function Onboarding({ setup, onNew }: { setup: Setup; onNew: () => void }) {
   ];
   const ready = steps.every((s) => s.done);
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="mx-auto flex max-w-lg flex-col gap-6 px-6 py-16">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="mx-auto flex max-w-md flex-col gap-5 px-6 py-20">
       <div className="flex flex-col gap-2">
-        <h1 className="font-serif text-[32px] leading-[38px] text-ink">{ready ? "Ready for your first posting." : "Four steps to your first verdict."}</h1>
-        <p className="text-body text-ink-muted">
+        <h1 className="text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-ink">{ready ? "Ready for your first posting." : "Four steps to your first verdict."}</h1>
+        <p className="text-[13px] text-ink-muted">
           {ready ? "Paste a job description or upload a spreadsheet of postings." : "Leap scores postings against what your resume actually says, so it starts with you."}
         </p>
       </div>
