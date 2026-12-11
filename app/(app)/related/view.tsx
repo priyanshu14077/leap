@@ -236,7 +236,7 @@ function AddCompany() {
 function Empty({ title, body, link }: { title: string; body: string; link?: { href: string; label: string } }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-start gap-2 px-6 py-20">
-      <h2 className="font-serif text-[26px] leading-[32px] text-ink">{title}</h2>
+      <h2 className="text-[15px] leading-[22px] font-semibold text-ink">{title}</h2>
       <p className="text-body text-ink-muted">{body}</p>
       {link && (
         <Link href={link.href} className="mt-2 text-ui font-medium text-accent-strong">

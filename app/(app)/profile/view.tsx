@@ -23,7 +23,7 @@ export function ProfileView({ state }: { state: ProfileState }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[760px] flex-col gap-10 px-5 py-8 sm:px-8">
           <div className="flex flex-col gap-1">
-            <h1 className="font-serif text-[32px] leading-[38px] text-ink">You, as the evaluator sees you.</h1>
+            <h1 className="text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-ink">You, as the evaluator sees you.</h1>
             <p className="text-body text-ink-muted">Your confirmed profile is the only source of facts about you. Nothing from the resume is used until you confirm it.</p>
           </div>
 
