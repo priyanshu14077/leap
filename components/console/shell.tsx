@@ -9,6 +9,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { CommandPalette, type Command } from "@/components/ui/command-palette";
 import { cn } from "@/lib/cn";
 import { fade, spring } from "@/lib/design/motion";
+import { signOutAction } from "@/lib/actions/auth";
 import { NewEvaluationDialog } from "./new-evaluation";
 import { StatusIcon, type StatusKind } from "./status-icon";
 
@@ -16,6 +17,8 @@ export type ShellData = {
   counts: { all: number; active: number; needsInput: number; failed: number } & Record<"Strong apply" | "Apply" | "Consider" | "Skip", number>;
   setup: { resume: boolean; profile: boolean; targets: boolean; claude: boolean };
   usage: { evaluate: number; evaluateLimit: number; chat: number; chatLimit: number };
+  /** Null when auth is off (single local user). */
+  account: { name: string | null; email: string | null } | null;
 };
 
 type ConsoleCtx = { newEvaluation: (tab?: "paste" | "sheet") => void; openPalette: () => void };
@@ -197,6 +200,12 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
                 className="absolute top-9 left-0 z-30 flex w-52 flex-col rounded-card border border-hairline bg-surface-raised p-1 shadow-overlay"
                 onMouseLeave={() => setMenu(false)}
               >
+                {data.account && (
+                  <div className="mb-1 border-b border-hairline px-2 pt-1 pb-2">
+                    <div className="truncate text-[13px] text-ink">{data.account.name ?? "Signed in"}</div>
+                    <div className="truncate text-[12px] text-ink-muted">{data.account.email}</div>
+                  </div>
+                )}
                 <Link href="/" className="rounded-input px-2 py-1.5 text-[13px] text-ink no-underline hover:bg-surface">
                   Landing page
                 </Link>
@@ -206,6 +215,13 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
                 <a href="/api/export" className="rounded-input px-2 py-1.5 text-[13px] text-ink no-underline hover:bg-surface">
                   Export all (.xlsx)
                 </a>
+                {data.account && (
+                  <form action={signOutAction}>
+                    <button type="submit" className="w-full rounded-input px-2 py-1.5 text-left text-[13px] text-ink hover:bg-surface">
+                      Sign out
+                    </button>
+                  </form>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
