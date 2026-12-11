@@ -25,7 +25,10 @@ export async function proxy(request: NextRequest) {
       sameSite: "lax",
     });
     if (result.action !== "allow") {
-      const res = NextResponse.redirect(result.redirectUrl);
+      const to = new URL(result.redirectUrl);
+      // Come back to the page that was asked for after signing in (lib/actions/auth.ts checks it's local).
+      if (result.action === "redirect_login" && !to.searchParams.has("next")) to.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+      const res = NextResponse.redirect(to);
       for (const c of result.cookies ?? []) res.headers.append("Set-Cookie", c);
       return res;
     }

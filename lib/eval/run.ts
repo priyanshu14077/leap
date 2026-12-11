@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
 import { FALLBACK, MODEL, UserFacingError, assertWithinLimit, claude, describeError, logUsage } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
 import type { Profile, Targets } from "@/lib/profile/schema";
@@ -72,6 +72,22 @@ export function isProcessing(userId: string) {
   return running.has(userId);
 }
 
+/** An evaluation takes well under a minute; one "evaluating" for longer lost its worker. */
+export const STUCK_AFTER_MS = 5 * 60_000;
+
+/**
+ * Put rows whose worker died (server restart, function timeout) back in the queue. Rows claimed
+ * recently are left alone: another server instance may still be working on them.
+ */
+export async function requeueStuck(userId: string) {
+  const d = await db();
+  const e = schema.evaluations;
+  await d
+    .update(e)
+    .set({ status: "queued" })
+    .where(and(eq(e.userId, userId), eq(e.status, "evaluating"), or(isNull(e.startedAt), lt(e.startedAt, new Date(Date.now() - STUCK_AFTER_MS)))));
+}
+
 /** Process every queued evaluation for the user, oldest first. Safe to call repeatedly. */
 export async function processQueue(userId: string): Promise<void> {
   if (running.has(userId)) return;
@@ -88,7 +104,7 @@ export async function processQueue(userId: string): Promise<void> {
       if (!next) return;
       const claimed = await d
         .update(schema.evaluations)
-        .set({ status: "evaluating", error: null })
+        .set({ status: "evaluating", error: null, startedAt: new Date() })
         .where(and(eq(schema.evaluations.id, next.id), eq(schema.evaluations.status, "queued")))
         .returning({ id: schema.evaluations.id });
       if (claimed.length === 0) continue;

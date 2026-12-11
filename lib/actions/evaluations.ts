@@ -7,7 +7,8 @@ import { AtsError, fetchPosting } from "@/lib/ats/fetch";
 import { parseBoardUrl } from "@/lib/ats/types";
 import { DAILY_LIMITS, claudeStatus, usedToday } from "@/lib/claude";
 import { db, schema } from "@/lib/db";
-import { isProcessing, processQueue } from "@/lib/eval/run";
+import { nextSeq } from "@/lib/data";
+import { isProcessing, processQueue, requeueStuck } from "@/lib/eval/run";
 import { postingGuard } from "@/lib/security/guard";
 import { currentUser } from "@/lib/session";
 import { SheetError, parseSheet } from "@/lib/sheet";
@@ -69,7 +70,7 @@ export async function createPasteEvaluation(_prev: unknown, formData: FormData):
   const d = await db();
   const [row] = await d
     .insert(schema.evaluations)
-    .values({ userId: user.id, source: "paste", status: "queued", url, jdText: guard.clean, guardFlags: guard.flags, role: meta.role ?? null, location: meta.location ?? null })
+    .values({ userId: user.id, seq: await nextSeq(user.id), source: "paste", status: "queued", url, jdText: guard.clean, guardFlags: guard.flags, role: meta.role ?? null, location: meta.location ?? null })
     .returning({ id: schema.evaluations.id });
   kick(user.id);
   revalidatePath("/evaluations");
@@ -98,6 +99,7 @@ export async function uploadSheet(_prev: unknown, formData: FormData): Promise<A
 
   let queued = 0;
   let needsInput = 0;
+  const firstSeq = await nextSeq(user.id);
   const values = [];
   for (const [i, r] of sheet.rows.entries()) {
     let jd = r.jd.slice(0, MAX_JD);
@@ -118,6 +120,7 @@ export async function uploadSheet(_prev: unknown, formData: FormData): Promise<A
       userId: user.id,
       batchId: batch.id,
       rowIndex: i,
+      seq: firstSeq + i,
       source: "sheet" as const,
       status: ready ? ("queued" as const) : ("needs_input" as const),
       company: r.company || null,
@@ -181,11 +184,6 @@ export async function deleteEvaluations(ids: string[]): Promise<ActionResult> {
 export async function resumeQueue(): Promise<void> {
   const user = await currentUser();
   if (isProcessing(user.id)) return;
-  const d = await db();
-  // Rows stuck in "evaluating" after a restart go back to the queue.
-  await d
-    .update(schema.evaluations)
-    .set({ status: "queued" })
-    .where(and(eq(schema.evaluations.userId, user.id), eq(schema.evaluations.status, "evaluating")));
+  await requeueStuck(user.id);
   kick(user.id);
 }

@@ -13,6 +13,7 @@ export default async function SettingsPage() {
   const claude = claudeStatus();
   return (
     <SettingsView
+      hasAccount={authEnabled()}
       usage={[
         { label: "Evaluations", used: evaluate, limit: DAILY_LIMITS.evaluate },
         { label: "Chat messages", used: chat, limit: DAILY_LIMITS.chat },
