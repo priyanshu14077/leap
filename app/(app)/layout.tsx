@@ -4,6 +4,9 @@ import { getProfileState, listEvaluations } from "@/lib/data";
 import { authEnabled } from "@/lib/auth/server";
 import { currentUser } from "@/lib/session";
 
+/** Server actions here start the evaluation queue in after(); give a batch room to finish. */
+export const maxDuration = 300;
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   const [rows, profile, evaluate, chat] = await Promise.all([
