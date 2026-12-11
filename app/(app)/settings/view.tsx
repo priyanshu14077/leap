@@ -21,7 +21,7 @@ const SHORTCUTS: [string, string][] = [
   ["⌘↵", "Submit the composer"],
 ];
 
-export function SettingsView({ usage, env }: { usage: { label: string; used: number; limit: number }[]; env: { label: string; value: string; ok: boolean }[] }) {
+export function SettingsView({ usage, env, hasAccount }: { usage: { label: string; used: number; limit: number }[]; env: { label: string; value: string; ok: boolean }[]; hasAccount: boolean }) {
   const [state, action, pending] = useActionState(deleteMyData, {});
   return (
     <>
@@ -88,9 +88,14 @@ export function SettingsView({ usage, env }: { usage: { label: string; used: num
               <form action={action} className="flex flex-col gap-3 px-4 py-4">
                 <div className="flex flex-col">
                   <span className="text-[13px] font-medium text-terracotta-ink">Delete my data</span>
-                  <span className="text-[12px] text-ink-muted">Removes your resumes, profile, evaluations, chats, watchlist and usage history. This can&rsquo;t be undone.</span>
+                  <span className="text-[12px] text-ink-muted">
+                    {hasAccount ? "Deletes your account and" : "Removes"} your resumes, profile, evaluations, chats, watchlist and usage history. This can&rsquo;t be undone.
+                  </span>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
+                  {hasAccount && (
+                    <Field label="Password">{(a) => <Input {...a} name="password" type="password" autoComplete="current-password" className="h-8 w-48" />}</Field>
+                  )}
                   <Field label='Type "delete" to confirm' error={state.error}>
                     {(a) => <Input {...a} name="confirm" autoComplete="off" className="h-8 w-48" />}
                   </Field>
