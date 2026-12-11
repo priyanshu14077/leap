@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, Compass, Layers, Menu, PenSquare, Search, Settings, UserRound, X } from "lucide-react";
+import { ChevronDown, Compass, Inbox, Layers, Menu, PenSquare, Search, Settings, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { fade, spring } from "@/lib/design/motion";
 import { signOutAction } from "@/lib/actions/auth";
 import { NewEvaluationDialog } from "./new-evaluation";
-import { StatusIcon, type StatusKind } from "./status-icon";
+import type { StatusKind } from "./status-icon";
 
 export type ShellData = {
   counts: { all: number; active: number; needsInput: number; failed: number } & Record<"Strong apply" | "Apply" | "Consider" | "Skip", number>;
@@ -89,6 +89,7 @@ export function ConsoleShell({ data, children }: { data: ShellData; children: Re
       { id: "resume", group: "Actions", label: "Upload a resume", hint: "PDF", run: () => router.push("/profile") },
       { id: "export", group: "Actions", label: "Export evaluations", hint: ".xlsx", run: () => downloadExport() },
       { id: "go-e", group: "Navigate", label: "Go to Evaluations", hint: "G E", run: () => router.push("/evaluations") },
+      { id: "go-a", group: "Navigate", label: "Go to Needs attention", run: () => router.push("/evaluations?view=attention") },
       ...VIEWS.map((v) => ({ id: `view-${v.key}`, group: "Navigate", label: `View ${v.label}`, run: () => router.push(`/evaluations?view=${v.key}`) })),
       { id: "go-r", group: "Navigate", label: "Go to Related jobs", hint: "G R", run: () => router.push("/related") },
       { id: "go-p", group: "Navigate", label: "Go to Profile", hint: "G P", run: () => router.push("/profile") },
@@ -103,7 +104,7 @@ export function ConsoleShell({ data, children }: { data: ShellData; children: Re
 
   return (
     <Ctx value={ctx}>
-      <div className="flex h-dvh flex-col bg-surface text-ink min-[900px]:flex-row">
+      <div data-console className="flex h-dvh flex-col bg-surface text-ink min-[900px]:flex-row">
         {/* Mobile top bar */}
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-hairline px-3 min-[900px]:hidden">
           <button type="button" onClick={() => setNavOpen(true)} className="grid size-8 place-items-center rounded-input text-ink-muted hover:bg-surface-raised" aria-label="Open navigation">
@@ -111,14 +112,14 @@ export function ConsoleShell({ data, children }: { data: ShellData; children: Re
           </button>
           <Link href="/evaluations" className="flex items-center gap-2 no-underline">
             <LogoMark className="size-5" />
-            <span className="font-serif text-[20px] text-ink">leap</span>
+            <span className="text-[13px] font-semibold text-ink">Leap</span>
           </Link>
           <button type="button" onClick={() => setNewOpen("paste")} className="grid size-8 place-items-center rounded-input text-ink-muted hover:bg-surface-raised" aria-label="New evaluation">
             <PenSquare className="size-4" />
           </button>
         </div>
 
-        <aside className="hidden w-[232px] shrink-0 min-[900px]:flex">{sidebar}</aside>
+        <aside className="hidden w-[220px] shrink-0 min-[900px]:flex">{sidebar}</aside>
 
         <AnimatePresence>
           {navOpen && (
@@ -141,7 +142,7 @@ export function ConsoleShell({ data, children }: { data: ShellData; children: Re
           )}
         </AnimatePresence>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-raised min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:overflow-hidden min-[900px]:rounded-card min-[900px]:border min-[900px]:border-hairline">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-raised min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:overflow-hidden min-[900px]:rounded-card min-[900px]:shadow-[0_0_0_1px_var(--hairline),0_1px_3px_rgba(20,22,26,0.04)]">
           {children}
         </main>
       </div>
@@ -157,13 +158,13 @@ function NavItem({ href, icon, label, count, active }: { href: string; icon: Rea
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex h-7 items-center gap-2.5 rounded-input px-2 text-[13px] no-underline transition-colors duration-[120ms]",
-        active ? "bg-hairline text-ink" : "text-ink-muted hover:bg-hairline/60 hover:text-ink",
+        "flex h-7 items-center gap-2 rounded-input px-2 text-[13px] no-underline transition-colors duration-[100ms]",
+        active ? "bg-hairline text-ink" : "text-ink-muted hover:bg-hairline/70 hover:text-ink",
       )}
     >
-      <span className="grid size-4 place-items-center [&>svg]:size-[15px]">{icon}</span>
-      <span className="flex-1 truncate font-medium">{label}</span>
-      {count != null && count > 0 && <span className="tabular text-[11px] text-ink-muted">{count}</span>}
+      <span className="grid size-4 place-items-center [&>svg]:size-[15px] [&>svg]:stroke-[1.75]">{icon}</span>
+      <span className="flex-1 truncate">{label}</span>
+      {count != null && count > 0 && <span className="text-[12px] text-ink-muted tabular-nums">{count}</span>}
     </Link>
   );
 }
@@ -171,24 +172,27 @@ function NavItem({ href, icon, label, count, active }: { href: string; icon: Rea
 function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => void; onNew: () => void }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const view = pathname === "/evaluations" ? (params.get("view") ?? "all") : null;
+  const inbox = pathname === "/evaluations" && params.get("view") === "attention";
   const [menu, setMenu] = useState(false);
   const steps = [data.setup.resume, data.setup.profile, data.setup.targets, data.setup.claude];
   const done = steps.filter(Boolean).length;
+  const attention = data.counts.needsInput + data.counts.failed;
+  const left = data.usage.evaluateLimit - data.usage.evaluate;
+  const nearLimit = left <= Math.ceil(data.usage.evaluateLimit * 0.2);
 
   return (
-    <div className="flex w-full flex-col gap-4 px-3 py-3">
-      <div className="flex items-center gap-1">
+    <div className="flex w-full flex-col gap-5 px-2.5 py-2.5">
+      <div className="flex items-center gap-0.5">
         <div className="relative min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setMenu((m) => !m)}
             aria-expanded={menu}
-            className="flex h-8 w-full items-center gap-2 rounded-input px-1.5 text-left hover:bg-hairline/60"
+            className="flex h-7 max-w-full items-center gap-2 rounded-input px-1.5 text-left hover:bg-hairline/70"
           >
-            <LogoMark className="size-5" />
-            <span className="font-serif text-[20px] leading-none text-ink">leap</span>
-            <ChevronDown className="size-3.5 text-ink-muted" />
+            <LogoMark className="size-[18px] shrink-0" />
+            <span className="truncate text-[13px] font-semibold text-ink">Leap</span>
+            <ChevronDown className="size-3 shrink-0 text-ink-muted" />
           </button>
           <AnimatePresence>
             {menu && (
@@ -197,7 +201,7 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={fade}
-                className="absolute top-9 left-0 z-30 flex w-52 flex-col rounded-card border border-hairline bg-surface-raised p-1 shadow-overlay"
+                className="absolute top-8 left-0 z-30 flex w-56 flex-col rounded-card bg-surface-raised p-1 shadow-overlay"
                 onMouseLeave={() => setMenu(false)}
               >
                 {data.account && (
@@ -206,19 +210,15 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
                     <div className="truncate text-[12px] text-ink-muted">{data.account.email}</div>
                   </div>
                 )}
-                <Link href="/" className="rounded-input px-2 py-1.5 text-[13px] text-ink no-underline hover:bg-surface">
-                  Landing page
-                </Link>
-                <Link href="/settings" className="rounded-input px-2 py-1.5 text-[13px] text-ink no-underline hover:bg-surface">
-                  Settings
-                </Link>
-                <a href="/api/export" className="rounded-input px-2 py-1.5 text-[13px] text-ink no-underline hover:bg-surface">
+                <MenuLink href="/settings">Settings</MenuLink>
+                <MenuLink href="/api/export" plain>
                   Export all (.xlsx)
-                </a>
+                </MenuLink>
+                <MenuLink href="/">Landing page</MenuLink>
                 {data.account && (
-                  <form action={signOutAction}>
-                    <button type="submit" className="w-full rounded-input px-2 py-1.5 text-left text-[13px] text-ink hover:bg-surface">
-                      Sign out
+                  <form action={signOutAction} className="mt-1 border-t border-hairline pt-1">
+                    <button type="submit" className="h-7 w-full rounded-input px-2 text-left text-[13px] text-ink hover:bg-hairline/70">
+                      Log out
                     </button>
                   </form>
                 )}
@@ -226,13 +226,13 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
             )}
           </AnimatePresence>
         </div>
-        <button type="button" onClick={onSearch} className="grid size-7 place-items-center rounded-input text-ink-muted hover:bg-hairline/60 hover:text-ink" aria-label="Search (⌘K)" title="Search  ⌘K">
+        <button type="button" onClick={onSearch} className="grid size-7 place-items-center rounded-input text-ink-muted hover:bg-hairline/70 hover:text-ink" aria-label="Search (⌘K)" title="Search  ⌘K">
           <Search className="size-[15px]" />
         </button>
         <button
           type="button"
           onClick={onNew}
-          className="grid size-7 place-items-center rounded-input border border-hairline bg-surface-raised text-ink shadow-[0_1px_0_var(--hairline)] hover:border-hairline-strong"
+          className="grid size-7 place-items-center rounded-full bg-surface-raised text-ink shadow-[0_0_0_1px_var(--hairline-strong),0_1px_2px_rgba(0,0,0,0.06)] hover:text-ink"
           aria-label="New evaluation (C)"
           title="New evaluation  C"
         >
@@ -241,65 +241,58 @@ function Sidebar({ data, onSearch, onNew }: { data: ShellData; onSearch: () => v
       </div>
 
       <nav aria-label="Main" className="flex flex-col gap-px">
-        <NavItem href="/evaluations" icon={<Layers />} label="Evaluations" count={data.counts.all} active={view === "all"} />
-        <NavItem
-          href="/evaluations?view=active"
-          icon={<StatusIcon kind="evaluating" className="animate-none" />}
-          label="In progress"
-          count={data.counts.active + data.counts.needsInput + data.counts.failed}
-          active={view === "active"}
-        />
+        {attention > 0 && (
+          <NavItem href="/evaluations?view=attention" icon={<Inbox />} label="Needs attention" count={attention} active={inbox} />
+        )}
+        <NavItem href="/evaluations" icon={<Layers />} label="Evaluations" active={pathname.startsWith("/evaluations") && !inbox} />
         <NavItem href="/related" icon={<Compass />} label="Related jobs" active={pathname.startsWith("/related")} />
       </nav>
 
       <div className="flex flex-col gap-px">
-        <p className="px-2 pb-1 text-[11px] font-semibold tracking-[0.04em] text-ink-muted">Verdicts</p>
-        {VIEWS.map((v) => (
-          <NavItem key={v.key} href={`/evaluations?view=${v.key}`} icon={<StatusIcon kind={v.kind} />} label={v.label} count={data.counts[v.kind as keyof ShellData["counts"]]} active={view === v.key} />
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-px">
-        <p className="px-2 pb-1 text-[11px] font-semibold tracking-[0.04em] text-ink-muted">You</p>
+        <p className="px-2 pb-1 text-[12px] text-ink-muted">Account</p>
         <NavItem href="/profile" icon={<UserRound />} label="Profile & targets" active={pathname.startsWith("/profile")} />
         <NavItem href="/settings" icon={<Settings />} label="Settings" active={pathname.startsWith("/settings")} />
       </div>
 
-      <div className="mt-auto flex flex-col gap-3">
+      <div className="mt-auto flex flex-col gap-1">
         {done < steps.length && (
-          <Link href="/profile" className="flex flex-col gap-2 rounded-card border border-hairline bg-surface-raised p-3 no-underline hover:border-hairline-strong">
-            <span className="flex items-center justify-between text-[13px] font-medium text-ink">
-              Get started <span className="tabular text-[11px] text-ink-muted">{done}/{steps.length}</span>
-            </span>
-            <span className="flex gap-1">
-              {steps.map((s, i) => (
-                <span key={i} className={cn("h-1 flex-1 rounded-full", s ? "bg-accent-strong" : "bg-hairline-strong")} />
-              ))}
+          <Link href="/profile" className="flex h-7 items-center gap-2 rounded-input px-2 text-[12px] text-ink-muted no-underline hover:bg-hairline/70 hover:text-ink">
+            <ProgressRing value={done / steps.length} />
+            <span className="flex-1">Finish setup</span>
+            <span className="tabular text-[11px]">
+              {done}/{steps.length}
             </span>
           </Link>
         )}
-        <div className="flex flex-col gap-1.5 px-2">
-          <UsageBar label="Evaluations today" used={data.usage.evaluate} limit={data.usage.evaluateLimit} />
-          <UsageBar label="Chat today" used={data.usage.chat} limit={data.usage.chatLimit} />
-        </div>
+        {nearLimit && (
+          <Link href="/settings" className="flex h-7 items-center gap-2 rounded-input px-2 text-[12px] text-ochre-ink no-underline hover:bg-hairline/70">
+            <span className="tabular">{Math.max(0, left)}</span> evaluations left today
+          </Link>
+        )}
       </div>
     </div>
   );
 }
 
-function UsageBar({ label, used, limit }: { label: string; used: number; limit: number }) {
-  const pct = Math.min(100, (used / limit) * 100);
+function MenuLink({ href, plain, children }: { href: string; plain?: boolean; children: ReactNode }) {
+  const cls = "flex h-7 items-center rounded-input px-2 text-[13px] text-ink no-underline hover:bg-hairline/70";
+  return plain ? (
+    <a href={href} className={cls}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={cls}>
+      {children}
+    </Link>
+  );
+}
+
+function ProgressRing({ value }: { value: number }) {
+  const c = 2 * Math.PI * 5.5;
   return (
-    <div className="flex flex-col gap-1">
-      <span className="flex justify-between text-[11px] text-ink-muted">
-        {label}
-        <span className="tabular">
-          {used}/{limit}
-        </span>
-      </span>
-      <span className="h-1 overflow-hidden rounded-full bg-hairline">
-        <span className={cn("block h-full rounded-full", pct >= 90 ? "bg-terracotta" : "bg-accent")} style={{ width: `${pct}%` }} />
-      </span>
-    </div>
+    <svg viewBox="0 0 14 14" aria-hidden className="size-3.5 -rotate-90">
+      <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--hairline-strong)" strokeWidth="1.5" />
+      <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--accent-strong)" strokeWidth="1.5" strokeDasharray={`${c * value} ${c}`} strokeLinecap="round" />
+    </svg>
   );
 }
