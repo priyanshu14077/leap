@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+/*
+  Editorial Botanical Utility — design tokens.
+  Every colour, radius, shadow and type size used by a component lives here.
+  Components reference these through Tailwind theme names (bg-surface, text-ink, rounded-card …)
+  or var(--token). A component never contains a raw hex value.
+
+  WCAG AA notes (checked in lib/design/contrast.test.ts):
+  - #FAFBF5 on --accent is 3.18:1, below AA for 14px text. Filled controls (primary button,
+    "Strong apply" pill) therefore use --accent-strong (6.06:1). --accent stays the colour of
+    gauges, bars, dots and active indicators, where the bar is 3:1 for non-text UI.
+  - --ochre and --terracotta fail AA as text on the light surfaces. Text in those hues uses the
+    darker --ochre-ink and --terracotta-ink; the base hues stay for fills, borders and dots.
+*/
+:root {
+  /* Surfaces */
+  --canvas: #e5e8ce;
+  --surface: #f4f6ea;
+  --surface-raised: #fafbf5;
+
+  /* Ink */
+  --ink: #1c241b;
+  --ink-muted: #526050;
+  --on-accent: #fafbf5;
+
+  /* Lines */
+  --hairline: rgba(28, 36, 27, 0.1);
+  --hairline-strong: rgba(28, 36, 27, 0.18);
+
+  /* Accent (sage) */
+  --accent: #789575;
+  --accent-strong: #4e664c;
+  --accent-deep: #3f533d;
+  /* --accent-strong as an r, g, b triple, for canvas drawing and rgba() glows. */
+  --accent-strong-rgb: 78, 102, 76;
+  --accent-tint: color-mix(in oklab, var(--accent) 14%, var(--surface-raised));
+
+  /* Ochre */
+  --ochre: #b5894c;
+  --ochre-ink: #7f6035;
+  --ochre-tint: color-mix(in oklab, var(--ochre) 16%, var(--surface-raised));
+
+  /* Terracotta */
+  --terracotta: #a65d57;
+  --terracotta-ink: #95544e;
+  --terracotta-tint: color-mix(in oklab, var(--terracotta) 14%, var(--surface-raised));
+
+  /* Effects */
+  --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
+  --overlay-shadow: 0 1px 0 var(--hairline), 0 12px 32px -12px rgba(28, 36, 27, 0.18);
+  --scrim: rgba(28, 36, 27, 0.24);
+
+  /* Layout */
+  --sidebar-w: 240px;
+  --toolbar-h: 48px;
+  --row-h: 40px;
+  --row-h-compact: 32px;
+  --drawer-w: 560px;
+  --palette-w: 640px;
+  --frame: 8px;
+
+  color-scheme: light;
+}
+
+@theme inline {
+  /* Colours → bg-*, text-*, border-* … */
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-accent: var(--on-accent);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-tint: var(--accent-tint);
+  --color-ochre: var(--ochre);
+  --color-ochre-ink: var(--ochre-ink);
+  --color-ochre-tint: var(--ochre-tint);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-ink: var(--terracotta-ink);
+  --color-terracotta-tint: var(--terracotta-tint);
+  --color-scrim: var(--scrim);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Fonts (variables set by next/font in app/layout.tsx) */
+  --font-serif: var(--font-instrument-serif), "Newsreader", Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Type scale: size / line-height */
+  --text-display-xl: 72px;
+  --text-display-xl--line-height: 76px;
+  --text-display-xl--letter-spacing: -0.02em;
+  --text-display: 44px;
+  --text-display--line-height: 50px;
+  --text-title: 26px;
+  --text-title--line-height: 32px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-ui: 14px;
+  --text-ui--line-height: 20px;
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-score-xl: 56px;
+  --text-score-xl--line-height: 56px;
+  --text-score: 14px;
+  --text-score--line-height: 20px;
+
+  /* Radius */
+  --radius-*: initial;
+  --radius-none: 0;
+  --radius-input: 6px;
+  --radius-pill: 6px;
+  --radius-card: 10px;
+  --radius-button: 10px;
+  --radius-overlay: 16px;
+  --radius-hero: 28px;
+  --radius-full: 9999px;
+
+  /* Shadow: overlays only */
+  --shadow-*: initial;
+  --shadow-overlay: var(--overlay-shadow);
+  --shadow-focus: var(--focus-ring);
+
+  /* Easing */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 4px spacing grid: Tailwind's default spacing unit is already 0.25rem = 4px. */
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--accent-tint);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  a {
+    color: var(--accent-strong);
+  }
+}
+
+@utility tabular {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility meta-caps {
+  font-size: 12px;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@utility animate-pulse-dot {
+  animation: pulse-dot 1.1s ease-in-out infinite;
+}
+@utility animate-blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-dot, .animate-blink {
+    animation: none;
+  }
+}
