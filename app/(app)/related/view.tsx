@@ -22,7 +22,7 @@ export type RelatedPosting = {
   matched: string[];
   evaluationId: string | null;
 };
-type Company = { id: string; name: string; ats: string; slug: string; open: number; error: string | null };
+type Company = { id: string; name: string; ats: string; slug: string; open: number; recent: number; error: string | null };
 
 const ago = (iso: string | null) => {
   if (!iso) return "";
@@ -30,7 +30,21 @@ const ago = (iso: string | null) => {
   return days <= 0 ? "today" : days === 1 ? "1d" : days < 30 ? `${days}d` : `${Math.floor(days / 30)}mo`;
 };
 
-export function RelatedView({ postings, companies, hasTargets }: { postings: RelatedPosting[]; companies: Company[]; hasTargets: boolean }) {
+export function RelatedView({
+  postings,
+  companies,
+  hasTargets,
+  days,
+  olderHidden,
+  undatedHidden,
+}: {
+  postings: RelatedPosting[];
+  companies: Company[];
+  hasTargets: boolean;
+  days: number;
+  olderHidden: number;
+  undatedHidden: number;
+}) {
   const [filter, setFilter] = useState<string | null>(null);
   const shown = useMemo(() => (filter ? postings.filter((p) => p.companyId === filter) : postings), [postings, filter]);
 
@@ -40,6 +54,7 @@ export function RelatedView({ postings, companies, hasTargets }: { postings: Rel
         title={
           <>
             Related jobs <span className="tabular text-[12px] font-normal text-ink-muted">{shown.length}</span>
+            <span className="ml-2 rounded-pill border border-hairline px-2 py-0.5 text-[11px] font-normal text-ink-muted">Posted in the last {days} days</span>
           </>
         }
       />
@@ -50,13 +65,24 @@ export function RelatedView({ postings, companies, hasTargets }: { postings: Rel
           ) : !hasTargets ? (
             <Empty title="Set your target roles first." body="Related jobs are ranked by keyword overlap with your target roles." link={{ href: "/profile#targets", label: "Set targets" }} />
           ) : shown.length === 0 ? (
-            <Empty title="Nothing matches yet." body="None of the open roles share keywords with your target roles. Try broader role descriptions, or add more companies." />
+            <Empty
+              title={`Nothing new in the last ${days} days.`}
+              body={`No role posted in the last ${days} days shares enough keywords with your target roles.${olderHidden ? ` ${olderHidden} older postings are hidden.` : ""} Try broader role descriptions, or follow more companies.`}
+            />
           ) : (
-            <ul>
-              {shown.map((p) => (
-                <PostingRow key={`${p.companyId}-${p.id}`} p={p} />
-              ))}
-            </ul>
+            <>
+              <ul>
+                {shown.map((p) => (
+                  <PostingRow key={`${p.companyId}-${p.id}`} p={p} />
+                ))}
+              </ul>
+              {(olderHidden > 0 || undatedHidden > 0) && (
+                <p className="px-6 py-4 text-[12px] text-ink-muted">
+                  {olderHidden > 0 && `${olderHidden} postings older than ${days} days hidden. `}
+                  {undatedHidden > 0 && `${undatedHidden} with no publish date hidden.`}
+                </p>
+              )}
+            </>
           )}
         </div>
 
@@ -64,7 +90,7 @@ export function RelatedView({ postings, companies, hasTargets }: { postings: Rel
           <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-0.5">
               <h2 className="text-[13px] font-semibold text-ink">Watchlist</h2>
-              <p className="text-[12px] text-ink-muted">Public job boards only. Refreshed every 6 hours.</p>
+              <p className="text-[12px] text-ink-muted">Public job boards only. Refreshed hourly; only roles posted in the last week are shown.</p>
             </div>
             <AddCompany />
             {companies.length > 0 && (
@@ -149,7 +175,9 @@ function CompanyRow({ c, active, onSelect }: { c: Company; active: boolean; onSe
           error
         </span>
       ) : (
-        <span className="tabular text-[11px] text-ink-muted">{c.open}</span>
+        <span className="tabular text-[11px] text-ink-muted" title={`${c.recent} new this week · ${c.open} open`}>
+          {c.recent}/{c.open}
+        </span>
       )}
       <button
         type="button"
