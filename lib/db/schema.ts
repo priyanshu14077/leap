@@ -30,7 +30,7 @@ const userId = () =>
     .references(() => users.id, { onDelete: "cascade" });
 const createdAt = () => timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow();
 
-/** Uploaded resume PDFs. The file itself is a private Vercel Blob. */
+/** Uploaded resume PDFs. The file itself is in private object storage (lib/storage.ts). */
 export const resumes = pgTable(
   "resume",
   {
